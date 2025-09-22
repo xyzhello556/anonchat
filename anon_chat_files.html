@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Anon Chat</title>
+  <style>
+    body{margin:0;font-family:sans-serif;background:#eee;display:flex;align-items:center;justify-content:center;height:100vh}
+    #box{background:#fff;width:90%;max-width:700px;border-radius:8px;box-shadow:0 0 15px rgba(0,0,0,.1);display:flex;flex-direction:column;height:90vh;overflow:hidden}
+    #msgs{flex:1;overflow-y:auto;padding:10px}
+    .m{padding:6px 8px;margin:5px 0;border-radius:6px;max-width:75%;word-wrap:break-word}
+    .me{background:#d0ffd0;margin-left:auto}
+    .other{background:#d0e0ff;margin-right:auto}
+    form{display:flex;border-top:1px solid #ccc}
+    input{flex:1;padding:8px;border:none;outline:none}
+    button{padding:8px 14px;border:none;background:#333;color:#fff;cursor:pointer}
+  </style>
+</head>
+<body>
+<div id="box">
+  <div id="msgs"></div>
+  <form id="f">
+    <input id="txt" placeholder="type..." autocomplete="off">
+    <button>send</button>
+  </form>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com/",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let me = 'user' + Math.floor(Math.random() * 1000);
+let box = document.getElementById('msgs');
+let form = document.getElementById('f');
+let txt = document.getElementById('txt');
+let TTL = 90000;
+
+form.onsubmit = e => {
+  e.preventDefault();
+  if (!txt.value.trim()) return;
+  db.ref('msgs').push({ n: me, t: txt.value, ts: Date.now() });
+  txt.value = '';
+};
+
+db.ref('msgs').on('child_added', s => {
+  let d = s.val();
+  if (!d) return;
+  if (Date.now() - d.ts > TTL) {
+    db.ref('msgs').child(s.key).remove();
+    return;
+  }
+  let div = document.createElement('div');
+  div.className = 'm ' + (d.n == me ? 'me' : 'other');
+  div.innerText = d.n + ': ' + d.t;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+
+  setTimeout(() => {
+    div.style.opacity = .3;
+    setTimeout(() => { div.remove(); }, 700);
+    db.ref('msgs').child(s.key).remove();
+  }, TTL - (Date.now() - d.ts));
+});
+</script>
+</body>
+</html>
